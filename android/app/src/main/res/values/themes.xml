@@ -1,7 +1,8 @@
 <resources>
     <style name="Theme.Pishi" parent="android:Theme.Material.NoActionBar">
-        <item name="android:statusBarColor">#12110E</item>
-        <item name="android:navigationBarColor">#12110E</item>
-        <item name="android:windowBackground">#12110E</item>
+        <item name="android:statusBarColor">#0B0B0B</item>
+        <item name="android:navigationBarColor">#0B0B0B</item>
+        <item name="android:windowBackground">#0B0B0B</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>
