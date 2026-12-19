@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f1efe6">
+  <title>Пиши — админка badger</title>
+  <link rel="stylesheet" href="/admin/pishi/styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23f1efe6'/><rect x='6' y='6' width='5' height='20' fill='%23232620'/><rect x='13' y='6' width='6' height='20' fill='%2363733f'/><rect x='21' y='6' width='5' height='20' fill='%23d4f35b' stroke='%23232620'/></svg>">
+</head>
+<body>
+  <main class="badger-site">
+    <header class="bd-nav bd-wrap">
+      <a class="bd-logo" href="/admin/pishi">
+        <span class="bd-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        badger
+      </a>
+      <div class="bd-navlinks">
+        <span class="bd-mono">admin / pishi</span>
+        <button class="bd-contact-pill" id="logoutBtn" hidden>Выйти</button>
+      </div>
+    </header>
+
+    <section class="bd-wrap login" id="loginView">
+      <p class="bd-kicker bd-mono">закрытый вход</p>
+      <h1>Админка</h1>
+      <p class="lede">Проекты владельца. Сейчас здесь только Пиши.</p>
+      <form id="loginForm" class="panel">
+        <label>Пароль администратора
+          <input type="password" id="loginPassword" autocomplete="current-password" required>
+        </label>
+        <button class="bd-button dark" type="submit">Войти</button>
+        <p class="error" id="loginError" hidden></p>
+      </form>
+    </section>
+
+    <section class="bd-wrap app" id="appView" hidden>
+      <p class="bd-kicker bd-mono">проекты владельца</p>
+      <h1>Список проектов</h1>
+      <div class="project-list" id="projectList"></div>
+
+      <div id="projectPanel" hidden>
+        <div class="section-head">
+          <div>
+            <p class="bd-kicker bd-mono">проект 01</p>
+            <h2>Пиши</h2>
+          </div>
+          <p>Закрытая регистрация: телефон и почта добавляются заранее.</p>
+        </div>
+
+        <div class="grid">
+          <form class="panel" id="allowForm">
+            <h3>Добавить человека</h3>
+            <label>Телефон
+              <input type="tel" id="phoneInput" placeholder="+7 900 000-00-00" required>
+            </label>
+            <label>Почта
+              <input type="email" id="emailInput" placeholder="friend@example.com" required>
+            </label>
+            <button class="bd-button dark" type="submit">Добавить в список</button>
+            <p class="error" id="allowError" hidden></p>
+            <p class="ok" id="allowOk" hidden></p>
+          </form>
+
+          <form class="panel" id="passwordForm">
+            <h3>Пароль администратора</h3>
+            <label>Текущий пароль
+              <input type="password" id="currentPassword" required>
+            </label>
+            <label>Новый пароль
+              <input type="password" id="nextPassword" minlength="8" required>
+            </label>
+            <button class="bd-button light" type="submit">Сменить пароль</button>
+            <p class="error" id="passwordError" hidden></p>
+          </form>
+        </div>
+
+        <div class="panel">
+          <h3>Список номеров</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Телефон</th><th>Почта</th><th>Статус</th></tr>
+              </thead>
+              <tbody id="allowBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>Почта, заглушка</h3>
+          <p class="muted" id="mailNote">Коды не уходят на настоящую почту.</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Когда</th><th>Кому</th><th>Зачем</th><th>Код</th></tr>
+              </thead>
+              <tbody id="mailBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="/admin/pishi/app.js"></script>
+</body>
+</html>

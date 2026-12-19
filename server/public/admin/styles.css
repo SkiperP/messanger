@@ -1,0 +1,60 @@
+:root {
+  --paper: #f1efe6;
+  --paper-deep: #e7e4d8;
+  --ink: #232620;
+  --soft: #676b61;
+  --line: #c9cbbd;
+  --acid: #d4f35b;
+  --moss: #63733f;
+  --panel: #e9ebdf;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--paper); color: var(--ink); }
+body { font-family: Arial, "Helvetica Neue", sans-serif; }
+.badger-site { min-height: 100vh; }
+.bd-wrap { width: min(1080px, calc(100% - 40px)); margin: 0 auto; }
+.bd-mono { font-family: Consolas, "Liberation Mono", monospace; text-transform: uppercase; letter-spacing: .11em; }
+.bd-nav { height: 82px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+.bd-logo { display: inline-flex; align-items: center; gap: 12px; font-size: 23px; font-weight: 800; letter-spacing: -.075em; color: inherit; text-decoration: none; }
+.bd-mark { display: inline-flex; align-items: stretch; gap: 3px; width: 29px; height: 26px; transform: skew(-12deg); }
+.bd-mark i { display: block; flex: 1; border-radius: 3px; background: var(--ink); }
+.bd-mark i:nth-child(2) { background: var(--moss); flex: 1.3; }
+.bd-mark i:nth-child(3) { background: var(--acid); border: 1px solid var(--ink); }
+.bd-navlinks { display: flex; align-items: center; gap: 18px; font-size: 12px; color: var(--soft); }
+.bd-contact-pill, .bd-button { display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--ink); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font: inherit; }
+.bd-contact-pill[hidden], [hidden] { display: none !important; }
+.bd-contact-pill { padding: 12px 16px; font-size: 12px; }
+.bd-contact-pill:hover, .bd-button.light:hover { background: var(--acid); }
+.bd-button { min-height: 48px; padding: 0 20px; font-size: 13px; font-weight: 700; }
+.bd-button.dark { color: var(--paper); background: var(--ink); }
+.bd-button.dark:hover { background: var(--moss); }
+.bd-kicker { display: flex; align-items: center; gap: 11px; color: var(--moss); font-size: 10px; margin: 0; }
+.bd-kicker:before { content: ""; width: 26px; height: 1px; background: currentColor; }
+h1 { font-size: clamp(42px, 7vw, 72px); line-height: .9; letter-spacing: -.08em; margin: 18px 0 12px; }
+h2 { font-size: clamp(32px, 5vw, 52px); letter-spacing: -.07em; margin: 8px 0 0; }
+h3 { margin: 0 0 16px; letter-spacing: -.04em; }
+.lede, .muted, .section-head p { color: var(--soft); line-height: 1.6; }
+.login, .app { padding: 48px 0 80px; }
+.panel { background: var(--panel); border: 1px solid var(--line); padding: 22px; margin-top: 22px; }
+label { display: grid; gap: 8px; margin-bottom: 14px; font-size: 13px; color: var(--soft); }
+input { height: 46px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); padding: 0 12px; font: inherit; }
+.project-list { display: grid; gap: 12px; margin-top: 28px; }
+.project { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 22px 0; border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: transparent; width: 100%; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.project strong { font-size: 28px; letter-spacing: -.06em; }
+.project span { color: var(--moss); }
+.section-head { display: flex; justify-content: space-between; gap: 24px; align-items: end; margin-top: 42px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table-wrap table { min-width: 520px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+th { color: var(--moss); font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
+.error { color: #8a2f2f; }
+.ok { color: var(--moss); }
+@media (max-width: 800px) {
+  .grid, .section-head { grid-template-columns: 1fr; display: grid; }
+  .bd-nav { height: auto; padding: 16px 0; }
+  .table-wrap table { min-width: 0; }
+  th, td { white-space: normal; word-break: break-word; }
+}
