@@ -7,6 +7,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 class ApiException(val status: Int, message: String, val code: String? = null) : Exception(message)
@@ -37,11 +38,17 @@ class ApiClient(private val baseUrl: String = BuildConfig.API_BASE) {
             .header("Authorization", "Bearer $token")
             .post(body)
             .build()
-        http.newCall(request).execute().use { response ->
-            val text = response.body?.string().orEmpty()
-            val json = JSONObject(if (text.isBlank()) "{}" else text)
-            if (!response.isSuccessful) throw ApiException(response.code, json.optString("error", "Ошибка загрузки"))
-            return json.getInt("attachmentId")
+        try {
+            http.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                val json = parseJson(text)
+                if (!response.isSuccessful) throw apiError(response.code, json, "Не удалось загрузить файл")
+                return json.getInt("attachmentId")
+            }
+        } catch (err: ApiException) {
+            throw err
+        } catch (_: IOException) {
+            throw ApiException(0, NETWORK_MESSAGE)
         }
     }
 
@@ -51,9 +58,15 @@ class ApiClient(private val baseUrl: String = BuildConfig.API_BASE) {
             .header("Authorization", "Bearer $token")
             .get()
             .build()
-        http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw ApiException(response.code, "Файл не найден")
-            return response.body?.bytes() ?: ByteArray(0)
+        try {
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw ApiException(response.code, "Файл не найден")
+                return response.body?.bytes() ?: ByteArray(0)
+            }
+        } catch (err: ApiException) {
+            throw err
+        } catch (_: IOException) {
+            throw ApiException(0, NETWORK_MESSAGE)
         }
     }
 
@@ -66,14 +79,36 @@ class ApiClient(private val baseUrl: String = BuildConfig.API_BASE) {
             "PUT" -> builder.put(payload)
             else -> builder.post(payload)
         }
-        http.newCall(builder.build()).execute().use { response ->
-            val text = response.body?.string().orEmpty()
-            val json = JSONObject(if (text.isBlank()) "{}" else text)
-            if (!response.isSuccessful) {
-                throw ApiException(response.code, json.optString("error", "Ошибка запроса"), json.optString("code").ifBlank { null })
+        try {
+            http.newCall(builder.build()).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                val json = parseJson(text)
+                if (!response.isSuccessful) throw apiError(response.code, json, "Ошибка запроса")
+                return json
             }
-            return json
+        } catch (err: ApiException) {
+            throw err
+        } catch (_: IOException) {
+            throw ApiException(0, NETWORK_MESSAGE)
         }
+    }
+
+    private fun parseJson(text: String): JSONObject {
+        if (text.isBlank()) return JSONObject()
+        return try {
+            JSONObject(text)
+        } catch (_: Exception) {
+            JSONObject()
+        }
+    }
+
+    private fun apiError(status: Int, json: JSONObject, fallback: String): ApiException {
+        val code = json.optString("code").ifBlank { null }
+        if (code == "NOT_LISTED" || status == 403 && json.optString("error").contains("списке")) {
+            return ApiException(status, NOT_LISTED_MESSAGE, "NOT_LISTED")
+        }
+        val message = json.optString("error").ifBlank { fallback }
+        return ApiException(status, message, code)
     }
 }
 
