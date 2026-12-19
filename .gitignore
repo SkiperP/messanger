@@ -1,0 +1,15 @@
+node_modules/
+server/data/
+server/node_modules/
+*.db
+*.db-journal
+.env
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.kotlin/
+android/.idea/
+android/*.iml
+android/captures/
+.DS_Store

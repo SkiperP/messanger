@@ -1,0 +1,8 @@
+{
+  "name": "pishi",
+  "private": true,
+  "scripts": {
+    "start": "npm start --prefix server",
+    "test": "npm test --prefix server"
+  }
+}
