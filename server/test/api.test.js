@@ -45,6 +45,7 @@ test('health and closed registration', async () => {
   const health = await json('/api/health');
   assert.equal(health.status, 200);
   assert.equal(health.body.mail, 'stub');
+  assert.equal(mailer.transport, 'stub');
 
   const unknown = await json('/api/auth/phone', {
     method: 'POST',
@@ -130,6 +131,9 @@ test('admin allowlist, register, login, chat ciphertext', async () => {
   const tokenB = registerB.body.token;
   const authA = { Authorization: `Bearer ${tokenA}` };
   const authB = { Authorization: `Bearer ${tokenB}` };
+  const meA = await json('/api/me', { headers: authA });
+  assert.equal(meA.status, 200);
+  assert.equal(meA.body.user.phone, '+79001112233');
 
   await json('/api/me/key', {
     method: 'PUT',

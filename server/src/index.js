@@ -3,7 +3,7 @@ const path = require('path');
 const express = require('express');
 const multer = require('multer');
 const { openDatabase, ensureAdminPassword } = require('./db');
-const { ConsoleMailSender } = require('./mail');
+const { createMailSender } = require('./mail');
 const { NoopPushNotifier } = require('./push');
 const {
   randomToken,
@@ -27,7 +27,7 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 
 const db = openDatabase(DB_PATH);
 const boot = ensureAdminPassword(db);
-const mailer = new ConsoleMailSender({ outboxPath: MAIL_LOG });
+const mailer = createMailSender({ outboxPath: MAIL_LOG });
 const push = new NoopPushNotifier();
 
 const app = express();
@@ -175,7 +175,7 @@ function consumeChallenge(phone, purpose, code) {
 }
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, name: 'Пиши', mail: 'stub', push: 'hook-only' });
+  res.json({ ok: true, name: 'Пиши', mail: mailer.transport === 'smtp' ? 'smtp' : 'stub', push: 'hook-only' });
 });
 
 app.post('/api/auth/phone', async (req, res) => {
@@ -604,9 +604,12 @@ app.post('/api/admin/password', requireAdmin, (req, res) => {
 });
 
 app.get('/api/admin/mail-outbox', requireAdmin, (_req, res) => {
+  const smtp = mailer.transport === 'smtp';
   res.json({
-    transport: 'console-stub',
-    note: 'Письма не отправляются. Коды видны здесь и в журнале сервера.',
+    transport: smtp ? 'smtp' : 'console-stub',
+    note: smtp
+      ? 'Коды уходят на привязанную почту. Здесь виден журнал отправки без самих кодов.'
+      : 'Письма не отправляются. Коды видны здесь и в журнале сервера.',
     messages: mailer.outbox,
   });
 });
@@ -626,7 +629,11 @@ function start(port = PORT) {
     console.log(`Админка: http://127.0.0.1:${port}/admin/pishi`);
     if (boot.created) {
       console.log(`Локальный пароль администратора: ${boot.password}`);
-      console.log('Смените его в админке. Почта пока не отправляется: коды пишутся в журнал и в раздел «Почта».');
+      console.log(
+        mailer.transport === 'smtp'
+          ? 'Смените его в админке. Коды входа отправляются на привязанную почту.'
+          : 'Смените его в админке. SMTP не задан: коды пишутся в журнал и в раздел «Почта».'
+      );
     }
   });
 }

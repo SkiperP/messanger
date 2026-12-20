@@ -80,7 +80,15 @@ private enum class Screen { Create, Login, Code, Register, Password, Reset, Chat
 
 @Composable
 private fun PishiApp(store: SessionStore, api: ApiClient) {
-    var screen by remember { mutableStateOf(if (store.token != null) Screen.Chats else Screen.Create) }
+    var screen by remember {
+        mutableStateOf(
+            when {
+                store.token != null -> Screen.Chats
+                !store.phone.isNullOrBlank() -> Screen.Login
+                else -> Screen.Create
+            }
+        )
+    }
     var phone by remember { mutableStateOf(store.phone.orEmpty()) }
     var purpose by remember { mutableStateOf("register") }
     var ticket by remember { mutableStateOf("") }
@@ -175,7 +183,7 @@ private fun PishiApp(store: SessionStore, api: ApiClient) {
                         val result = withContext(Dispatchers.IO) {
                             api.post("/api/auth/register", JSONObject().put("phone", phone).put("ticket", ticket).put("name", name).put("password", password))
                         }
-                        finishAuth(store, api, result, password, rememberPass)
+                        finishAuth(store, api, result, phone, password, rememberPass)
                         me = result.getJSONObject("user")
                         busy = false
                         screen = Screen.Chats
@@ -184,7 +192,7 @@ private fun PishiApp(store: SessionStore, api: ApiClient) {
                     }
                 }
             })
-            Screen.Password -> PasswordScreen(error, busy, store.rememberedPassword, onSubmit = { password, rememberPass ->
+            Screen.Password -> PasswordScreen(error, busy, store.rememberedPassword, store.rememberPassword, onSubmit = { password, rememberPass ->
                 scope.launch {
                     error = ""
                     busy = true
@@ -192,7 +200,7 @@ private fun PishiApp(store: SessionStore, api: ApiClient) {
                         val result = withContext(Dispatchers.IO) {
                             api.post("/api/auth/login", JSONObject().put("phone", phone).put("ticket", ticket).put("password", password))
                         }
-                        finishAuth(store, api, result, password, rememberPass)
+                        finishAuth(store, api, result, phone, password, rememberPass)
                         me = result.getJSONObject("user")
                         busy = false
                         screen = Screen.Chats
@@ -210,6 +218,7 @@ private fun PishiApp(store: SessionStore, api: ApiClient) {
                             api.post("/api/auth/reset", JSONObject().put("phone", phone).put("ticket", ticket).put("password", password))
                         }
                         store.rememberedPassword = null
+                        store.rememberPassword = false
                         busy = false
                         screen = Screen.Login
                         Toast.makeText(context, "Пароль обновлён", Toast.LENGTH_SHORT).show()
@@ -223,8 +232,12 @@ private fun PishiApp(store: SessionStore, api: ApiClient) {
                     try {
                         me = withContext(Dispatchers.IO) { api.get("/api/me") }.getJSONObject("user")
                         ensureIdentity(store, api)
-                    } catch (_: Exception) {
-                        store.clearSession(); api.token = null; screen = Screen.Create
+                    } catch (err: Exception) {
+                        if (err is ApiException && err.status == 401) {
+                            store.clearSession()
+                            api.token = null
+                            screen = if (!store.phone.isNullOrBlank()) Screen.Login else Screen.Create
+                        }
                     }
                 }
             })
@@ -234,30 +247,39 @@ private fun PishiApp(store: SessionStore, api: ApiClient) {
             }
             Screen.Profile -> ProfileScreen(me, onBack = { screen = Screen.Chats }, onLogout = {
                 scope.launch {
-                    withContext(Dispatchers.IO) { runCatching { api.post("/api/auth/logout", JSONObject()) } }
-                    store.clearSession(); api.token = null; screen = Screen.Create
+                    withContext(Dispatchers.IO) { runCatching { api.post("/api/auth/logout", JSONObject(), auth = true) } }
+                    store.clearSession(); api.token = null
+                    screen = if (!store.phone.isNullOrBlank()) Screen.Login else Screen.Create
                 }
             })
         }
     }
 }
 
-private suspend fun finishAuth(store: SessionStore, api: ApiClient, result: JSONObject, password: String, rememberPass: Boolean) {
+private suspend fun finishAuth(
+    store: SessionStore,
+    api: ApiClient,
+    result: JSONObject,
+    phone: String,
+    password: String,
+    rememberPass: Boolean,
+) {
     val token = result.getString("token")
-    store.token = token
+    store.saveLogin(token, phone, password, rememberPass)
     api.token = token
-    store.rememberedPassword = if (rememberPass) password else null
-    withContext(Dispatchers.IO) { ensureIdentity(store, api) }
+    ensureIdentity(store, api)
 }
 
-private fun ensureIdentity(store: SessionStore, api: ApiClient) {
-    if (store.privateKey == null || store.publicKey == null) {
-        val identity = CryptoBox.generateIdentity()
-        store.privateKey = CryptoBox.b64(identity.privateKey)
-        store.publicKey = CryptoBox.b64(identity.publicKey)
+private suspend fun ensureIdentity(store: SessionStore, api: ApiClient) {
+    withContext(Dispatchers.IO) {
+        if (store.privateKey == null || store.publicKey == null) {
+            val identity = CryptoBox.generateIdentity()
+            store.privateKey = CryptoBox.b64(identity.privateKey)
+            store.publicKey = CryptoBox.b64(identity.publicKey)
+        }
+        api.put("/api/me/key", JSONObject().put("publicKey", store.publicKey))
+        PushHook.registerIfAvailable(api)
     }
-    api.put("/api/me/key", JSONObject().put("publicKey", store.publicKey))
-    PushHook.registerIfAvailable(api)
 }
 
 @Composable
@@ -381,9 +403,15 @@ private fun RegisterScreen(error: String, busy: Boolean, onSubmit: (String, Stri
 }
 
 @Composable
-private fun PasswordScreen(error: String, busy: Boolean, remembered: String?, onSubmit: (String, Boolean) -> Unit) {
+private fun PasswordScreen(
+    error: String,
+    busy: Boolean,
+    remembered: String?,
+    rememberDefault: Boolean,
+    onSubmit: (String, Boolean) -> Unit,
+) {
     var password by remember { mutableStateOf(remembered.orEmpty()) }
-    var rememberPass by remember { mutableStateOf(!remembered.isNullOrBlank()) }
+    var rememberPass by remember { mutableStateOf(rememberDefault || !remembered.isNullOrBlank()) }
     AuthScaffold {
         BrandHeader("ВХОД")
         Spacer(Modifier.height(36.dp))
