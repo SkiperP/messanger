@@ -38,6 +38,14 @@ class SessionStore(context: Context) {
         prefs.edit().putString("chat_key_$chatId", key).commit()
     }
 
+    fun lastSeen(chatId: Int): Int = prefs.getInt("seen_$chatId", 0)
+
+    fun markSeen(chatId: Int, messageId: Int) {
+        if (messageId > lastSeen(chatId)) {
+            prefs.edit().putInt("seen_$chatId", messageId).commit()
+        }
+    }
+
     fun saveLogin(token: String, phone: String, password: String, remember: Boolean) {
         val editor = prefs.edit()
             .putString(KEY_TOKEN, token)
