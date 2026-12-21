@@ -68,7 +68,7 @@ async function loadAllowlist() {
   if (!entries.length) {
     const row = document.createElement('tr');
     const cell = document.createElement('td');
-    cell.colSpan = 3;
+    cell.colSpan = 4;
     cell.textContent = 'Пока никого нет.';
     row.append(cell);
     body.append(row);
@@ -76,12 +76,39 @@ async function loadAllowlist() {
   }
   for (const entry of entries) {
     const row = document.createElement('tr');
-    for (const value of [entry.phone, entry.email, entry.registeredAt ? (entry.userName || 'зарегистрирован') : 'ждёт регистрацию']) {
-      const cell = document.createElement('td');
-      cell.textContent = value;
-      row.append(cell);
-    }
+    const phoneCell = document.createElement('td');
+    phoneCell.className = 'allow-phone';
+    phoneCell.textContent = entry.phone;
+    const emailCell = document.createElement('td');
+    emailCell.className = 'allow-email';
+    emailCell.textContent = entry.email;
+    const statusCell = document.createElement('td');
+    statusCell.textContent = entry.registeredAt ? (entry.userName || 'зарегистрирован') : 'ждёт регистрацию';
+    row.append(phoneCell, emailCell, statusCell);
+    const action = document.createElement('td');
+    action.className = 'allow-actions';
+    const remove = document.createElement('button');
+    remove.className = 'bd-button light allow-remove';
+    remove.type = 'button';
+    remove.textContent = 'Удалить';
+    remove.setAttribute('aria-label', `Удалить ${entry.phone}`);
+    remove.addEventListener('click', () => removeAllowlistEntry(entry));
+    action.append(remove);
+    row.append(action);
     body.append(row);
+  }
+}
+
+async function removeAllowlistEntry(entry) {
+  setError('allowError', '');
+  setError('allowOk', '');
+  try {
+    const result = await api(`/api/admin/allowlist/${entry.id}`, { method: 'DELETE' });
+    document.getElementById('allowOk').hidden = false;
+    document.getElementById('allowOk').textContent = `Удалён ${result.phone}`;
+    await loadAllowlist();
+  } catch (err) {
+    setError('allowError', err.message);
   }
 }
 
