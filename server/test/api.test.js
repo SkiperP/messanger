@@ -210,3 +210,106 @@ test('admin allowlist, register, login, chat ciphertext', async () => {
   assert.ok(mail.body.messages.length >= 1);
   assert.equal(mail.body.transport, 'console-stub');
 });
+
+test('admin can delete allowlist number', async () => {
+  const login = await json('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password: 'test-admin-pass' }),
+  });
+  assert.equal(login.status, 200);
+  const cookie = cookieFrom(login.headers);
+
+  const added = await json('/api/admin/allowlist', {
+    method: 'POST',
+    headers: { cookie },
+    body: JSON.stringify({ phone: '+79007778899', email: 'vera@example.com' }),
+  });
+  assert.equal(added.status, 200);
+
+  const listed = await json('/api/admin/allowlist', { headers: { cookie } });
+  const entry = listed.body.entries.find((item) => item.phone === '+79007778899');
+  assert.ok(entry);
+
+  const unauth = await json(`/api/admin/allowlist/${entry.id}`, { method: 'DELETE' });
+  assert.equal(unauth.status, 401);
+
+  const startBefore = await json('/api/auth/phone', {
+    method: 'POST',
+    body: JSON.stringify({ phone: '+79007778899' }),
+  });
+  assert.equal(startBefore.status, 200);
+
+  const removed = await json(`/api/admin/allowlist/${entry.id}`, {
+    method: 'DELETE',
+    headers: { cookie },
+  });
+  assert.equal(removed.status, 200);
+  assert.equal(removed.body.phone, '+79007778899');
+
+  const afterList = await json('/api/admin/allowlist', { headers: { cookie } });
+  assert.equal(
+    afterList.body.entries.some((item) => item.phone === '+79007778899'),
+    false
+  );
+
+  const startAfter = await json('/api/auth/phone', {
+    method: 'POST',
+    body: JSON.stringify({ phone: '+79007778899' }),
+  });
+  assert.equal(startAfter.status, 403);
+  assert.equal(startAfter.body.code, 'NOT_LISTED');
+
+  const missing = await json(`/api/admin/allowlist/${entry.id}`, {
+    method: 'DELETE',
+    headers: { cookie },
+  });
+  assert.equal(missing.status, 404);
+
+  const addedRegistered = await json('/api/admin/allowlist', {
+    method: 'POST',
+    headers: { cookie },
+    body: JSON.stringify({ phone: '+79006667788', email: 'dima@example.com' }),
+  });
+  assert.equal(addedRegistered.status, 200);
+
+  const phoneRegistered = await json('/api/auth/phone', {
+    method: 'POST',
+    body: JSON.stringify({ phone: '+79006667788' }),
+  });
+  assert.equal(phoneRegistered.status, 200);
+  const codeRegistered = mailer.outbox.find((item) => item.phone === '+79006667788' && item.purpose === 'register').code;
+  const verifyRegistered = await json('/api/auth/verify-code', {
+    method: 'POST',
+    body: JSON.stringify({ phone: '+79006667788', code: codeRegistered, purpose: 'register' }),
+  });
+  const register = await json('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({
+      phone: '+79006667788',
+      ticket: verifyRegistered.body.ticket,
+      name: 'Дима',
+      password: 'secret-d',
+    }),
+  });
+  assert.equal(register.status, 200);
+
+  const registeredList = await json('/api/admin/allowlist', { headers: { cookie } });
+  const registeredEntry = registeredList.body.entries.find((item) => item.phone === '+79006667788');
+  const removedRegistered = await json(`/api/admin/allowlist/${registeredEntry.id}`, {
+    method: 'DELETE',
+    headers: { cookie },
+  });
+  assert.equal(removedRegistered.status, 200);
+
+  const startRegistered = await json('/api/auth/phone', {
+    method: 'POST',
+    body: JSON.stringify({ phone: '+79006667788' }),
+  });
+  assert.equal(startRegistered.status, 403);
+  assert.equal(startRegistered.body.code, 'NOT_LISTED');
+
+  const stillMe = await json('/api/me', { headers: { Authorization: `Bearer ${register.body.token}` } });
+  assert.equal(stillMe.status, 200);
+  assert.equal(stillMe.body.user.phone, '+79006667788');
+  assert.equal(stillMe.body.user.name, 'Дима');
+});

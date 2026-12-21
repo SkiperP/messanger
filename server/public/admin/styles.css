@@ -50,6 +50,10 @@ input { height: 46px; border: 1px solid var(--line); background: var(--paper); c
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); }
 th { color: var(--moss); font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
+.allow-phone { white-space: nowrap; word-break: normal; }
+.allow-email { overflow-wrap: anywhere; word-break: normal; }
+.allow-actions { width: 1%; white-space: nowrap; word-break: normal; }
+.allow-remove { min-height: 36px; padding: 0 14px; font-size: 12px; white-space: nowrap; word-break: normal; }
 .error { color: #8a2f2f; }
 .ok { color: var(--moss); }
 @media (max-width: 800px) {
@@ -57,4 +61,15 @@ th { color: var(--moss); font-size: 11px; font-weight: 500; letter-spacing: .08e
   .bd-nav { height: auto; padding: 16px 0; }
   .table-wrap table { min-width: 0; }
   th, td { white-space: normal; word-break: break-word; }
+  .allow-table,
+  .allow-table tbody,
+  .allow-table tr,
+  .allow-table td { display: block; width: 100%; }
+  .allow-table thead { display: none; }
+  .allow-table tr { border-bottom: 1px solid var(--line); padding: 12px 0; }
+  .allow-table td { border-bottom: 0; padding: 2px 0; white-space: normal; word-break: normal; }
+  .allow-phone { font-weight: 700; white-space: nowrap; word-break: normal; }
+  .allow-email { color: var(--soft); overflow-wrap: anywhere; word-break: normal; }
+  .allow-actions { width: auto; padding-top: 10px; white-space: nowrap; word-break: normal; }
+  .allow-remove { white-space: nowrap; word-break: normal; }
 }

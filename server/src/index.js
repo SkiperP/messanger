@@ -589,6 +589,15 @@ app.post('/api/admin/allowlist', requireAdmin, (req, res) => {
   res.json({ ok: true, phone, email });
 });
 
+app.delete('/api/admin/allowlist/:id', requireAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Укажите запись списка' });
+  const entry = db.prepare('SELECT id, phone FROM allowlist WHERE id = ?').get(id);
+  if (!entry) return res.status(404).json({ error: 'Этого номера нет в списке' });
+  db.prepare('DELETE FROM allowlist WHERE id = ?').run(id);
+  res.json({ ok: true, phone: entry.phone });
+});
+
 app.post('/api/admin/password', requireAdmin, (req, res) => {
   const current = String((req.body && req.body.current) || '');
   const next = String((req.body && req.body.next) || '');
