@@ -3,20 +3,28 @@ package ru.pishi.app
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -25,38 +33,59 @@ import org.json.JSONObject
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val store = SessionStore(this)
+        val store = try {
+            SessionStore(this)
+        } catch (_: Exception) {
+            setContent {
+                PishiTheme {
+                    Box(Modifier.fillMaxSize().background(Bg).padding(22.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            "Не удалось открыть хранилище ключей на этом устройстве. Закройте приложение и откройте его снова.",
+                            color = Cream,
+                            fontSize = 16.sp,
+                        )
+                    }
+                }
+            }
+            return
+        }
         val api = ApiClient()
         api.token = store.token
         setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    primary = Gold,
-                    background = Bg,
-                    surface = Panel,
-                    onPrimary = Bg,
-                    onBackground = Cream,
-                )
-            ) {
+            PishiTheme {
                 PishiApp(store, api)
             }
         }
     }
 }
 
+@Composable
+private fun PishiTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = Gold,
+            background = Bg,
+            surface = Panel,
+            onPrimary = Bg,
+            onBackground = Cream,
+        ),
+        content = content,
+    )
+}
+
 private enum class Screen { Create, Login, Code, Register, Password, Reset, Chats, Chat, NewChat, Profile }
 
 @Composable
 private fun PishiApp(store: SessionStore, api: ApiClient) {
-    var screen by remember {
-        mutableStateOf(
-            when {
-                store.token != null -> Screen.Chats
-                !store.phone.isNullOrBlank() -> Screen.Login
-                else -> Screen.Create
-            }
-        )
+    val startScreen = remember {
+        when {
+            store.token != null -> Screen.Chats
+            !store.phone.isNullOrBlank() -> Screen.Login
+            else -> Screen.Create
+        }
     }
+    val history = remember { mutableStateListOf(startScreen) }
+    var screen by remember { mutableStateOf(startScreen) }
     var phone by remember { mutableStateOf(store.phone.orEmpty()) }
     var purpose by remember { mutableStateOf("register") }
     var ticket by remember { mutableStateOf("") }
@@ -75,6 +104,35 @@ private fun PishiApp(store: SessionStore, api: ApiClient) {
         busy = false
     }
 
+    fun show(next: Screen) {
+        error = ""
+        notListed = false
+        if (history.lastOrNull() != next) history.add(next)
+        screen = next
+    }
+
+    fun replaceRoot(next: Screen) {
+        error = ""
+        notListed = false
+        history.clear()
+        history.add(next)
+        screen = next
+    }
+
+    fun goBack() {
+        if (history.size <= 1) return
+        history.removeAt(history.lastIndex)
+        screen = history.last()
+        error = ""
+        notListed = false
+    }
+
+    fun leaveToAuth() {
+        replaceRoot(if (!store.phone.isNullOrBlank()) Screen.Login else Screen.Create)
+    }
+
+    BackHandler(enabled = history.size > 1) { goBack() }
+
     fun startPhone(nextPurposeHint: String? = null) {
         scope.launch {
             error = ""
@@ -88,7 +146,7 @@ private fun PishiApp(store: SessionStore, api: ApiClient) {
                 emailHint = result.optString("emailHint")
                 store.phone = phone
                 busy = false
-                screen = Screen.Code
+                show(Screen.Code)
             } catch (err: Exception) {
                 fail(err)
             }
@@ -104,7 +162,7 @@ private fun PishiApp(store: SessionStore, api: ApiClient) {
                 busy = busy,
                 onPhone = { phone = it; error = ""; notListed = false },
                 onCreate = { startPhone() },
-                onLogin = { error = ""; notListed = false; screen = Screen.Login },
+                onLogin = { show(Screen.Login) },
             )
             Screen.Login -> LoginScreen(
                 phone = phone,
@@ -113,14 +171,14 @@ private fun PishiApp(store: SessionStore, api: ApiClient) {
                 busy = busy,
                 onPhone = { phone = it; error = ""; notListed = false },
                 onLogin = { startPhone() },
-                onCreate = { error = ""; notListed = false; screen = Screen.Create },
+                onCreate = { show(Screen.Create) },
                 onForgot = { startPhone("reset") },
             )
             Screen.Code -> CodeScreen(
                 emailHint = emailHint,
                 error = error,
                 busy = busy,
-                onBack = { screen = if (purpose == "reset") Screen.Login else if (purpose == "login") Screen.Login else Screen.Create },
+                onBack = { goBack() },
                 onSubmit = { code ->
                     scope.launch {
                         error = ""
@@ -132,11 +190,13 @@ private fun PishiApp(store: SessionStore, api: ApiClient) {
                             }
                             ticket = result.getString("ticket")
                             busy = false
-                            screen = when (purpose) {
-                                "register" -> Screen.Register
-                                "reset" -> Screen.Reset
-                                else -> Screen.Password
-                            }
+                            show(
+                                when (purpose) {
+                                    "register" -> Screen.Register
+                                    "reset" -> Screen.Reset
+                                    else -> Screen.Password
+                                }
+                            )
                         } catch (err: Exception) {
                             fail(err)
                         }
@@ -154,7 +214,7 @@ private fun PishiApp(store: SessionStore, api: ApiClient) {
                         finishAuth(store, api, result, phone, password, rememberPass)
                         me = result.getJSONObject("user")
                         busy = false
-                        screen = Screen.Chats
+                        replaceRoot(Screen.Chats)
                     } catch (err: Exception) {
                         fail(err)
                     }
@@ -171,7 +231,7 @@ private fun PishiApp(store: SessionStore, api: ApiClient) {
                         finishAuth(store, api, result, phone, password, rememberPass)
                         me = result.getJSONObject("user")
                         busy = false
-                        screen = Screen.Chats
+                        replaceRoot(Screen.Chats)
                     } catch (err: Exception) {
                         fail(err)
                     }
@@ -188,14 +248,14 @@ private fun PishiApp(store: SessionStore, api: ApiClient) {
                         store.rememberedPassword = null
                         store.rememberPassword = false
                         busy = false
-                        screen = Screen.Login
+                        replaceRoot(Screen.Login)
                         Toast.makeText(context, "Пароль обновлён", Toast.LENGTH_SHORT).show()
                     } catch (err: Exception) {
                         fail(err)
                     }
                 }
             })
-            Screen.Chats -> ChatListScreen(store, api, me, onOpen = { activeChat = it; screen = Screen.Chat }, onNew = { screen = Screen.NewChat }, onProfile = { screen = Screen.Profile }, onNeedMe = {
+            Screen.Chats -> ChatListScreen(store, api, me, onOpen = { activeChat = it; show(Screen.Chat) }, onNew = { show(Screen.NewChat) }, onProfile = { show(Screen.Profile) }, onNeedMe = {
                 scope.launch {
                     try {
                         me = withContext(Dispatchers.IO) { api.get("/api/me") }.getJSONObject("user")
@@ -204,20 +264,34 @@ private fun PishiApp(store: SessionStore, api: ApiClient) {
                         if (err is ApiException && err.status == 401) {
                             store.clearSession()
                             api.token = null
-                            screen = if (!store.phone.isNullOrBlank()) Screen.Login else Screen.Create
+                            leaveToAuth()
                         }
                     }
                 }
             })
-            Screen.NewChat -> NewChatScreen(api, onBack = { screen = Screen.Chats }, onCreated = { activeChat = it; screen = Screen.Chat })
-            Screen.Chat -> activeChat?.let { chat ->
-                ConversationScreen(store, api, chat, me, onBack = { screen = Screen.Chats })
+            Screen.NewChat -> NewChatScreen(
+                api,
+                onBack = { replaceRoot(Screen.Chats) },
+                onCreated = {
+                    activeChat = it
+                    history.clear()
+                    history.add(Screen.Chats)
+                    show(Screen.Chat)
+                },
+            )
+            Screen.Chat -> {
+                val chat = activeChat
+                if (chat == null) {
+                    LaunchedEffect(Unit) { replaceRoot(Screen.Chats) }
+                } else {
+                    ConversationScreen(store, api, chat, me, onBack = { replaceRoot(Screen.Chats) })
+                }
             }
-            Screen.Profile -> ProfileScreen(me, onChats = { screen = Screen.Chats }, onLogout = {
+            Screen.Profile -> ProfileScreen(me, onChats = { replaceRoot(Screen.Chats) }, onLogout = {
                 scope.launch {
                     withContext(Dispatchers.IO) { runCatching { api.post("/api/auth/logout", JSONObject(), auth = true) } }
                     store.clearSession(); api.token = null
-                    screen = if (!store.phone.isNullOrBlank()) Screen.Login else Screen.Create
+                    leaveToAuth()
                 }
             })
         }
@@ -240,7 +314,7 @@ private suspend fun finishAuth(
 
 private suspend fun ensureIdentity(store: SessionStore, api: ApiClient) {
     withContext(Dispatchers.IO) {
-        if (store.privateKey == null || store.publicKey == null) {
+        if (store.privateKey.isNullOrBlank() || store.publicKey.isNullOrBlank()) {
             val identity = CryptoBox.generateIdentity()
             store.privateKey = CryptoBox.b64(identity.privateKey)
             store.publicKey = CryptoBox.b64(identity.publicKey)

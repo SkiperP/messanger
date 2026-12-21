@@ -7,6 +7,7 @@ import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -264,6 +265,10 @@ fun ChatListScreen(
     var searching by remember { mutableStateOf(false) }
     var unreadOnly by remember { mutableStateOf(false) }
     val myId = me?.optInt("id") ?: 0
+    BackHandler(enabled = searching) {
+        searching = false
+        query = ""
+    }
 
     suspend fun reload() {
         val result = withContext(Dispatchers.IO) { api.get("/api/chats") }
@@ -426,9 +431,17 @@ fun ConversationScreen(store: SessionStore, api: ApiClient, chat: JSONObject, me
     val context = LocalContext.current
     val chatId = chat.getInt("id")
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
+    val recorderRef = remember { arrayOfNulls<MediaRecorder>(1) }
     var voiceFile by remember { mutableStateOf<File?>(null) }
     val listState = rememberLazyListState()
     val group = chat.optString("kind") == "group"
+
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { recorderRef[0]?.apply { stop(); release() } }
+            recorderRef[0] = null
+        }
+    }
 
     suspend fun reload() {
         val key = withContext(Dispatchers.IO) { resolveChatKey(store, api, chat, me) }
@@ -565,10 +578,10 @@ fun ConversationScreen(store: SessionStore, api: ApiClient, chat: JSONObject, me
                                 next.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
                                 next.setOutputFile(file.absolutePath)
                                 next.prepare(); next.start()
-                                recorder = next; voiceFile = file; recording = true
+                                recorder = next; recorderRef[0] = next; voiceFile = file; recording = true
                             } else {
                                 recorder?.apply { stop(); release() }
-                                recorder = null; recording = false
+                                recorder = null; recorderRef[0] = null; recording = false
                                 val file = voiceFile ?: return@clickable
                                 scope.launch {
                                     try {
@@ -756,6 +769,7 @@ fun ProfileScreen(me: JSONObject?, onChats: () -> Unit, onLogout: () -> Unit) {
     val phone = me?.optString("phone").orEmpty()
     val email = me?.optString("email").orEmpty()
     var detailsOpen by remember { mutableStateOf(false) }
+    BackHandler(enabled = detailsOpen) { detailsOpen = false }
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             Spacer(Modifier.height(8.dp))
